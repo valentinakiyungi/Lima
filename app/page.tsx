@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import WaveBackground from './WaveBackground';
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || "https://lima-api-yypp.onrender.com").replace(/\/$/, "");
 const REPO_URL = "https://github.com/valentinakiyungi/Lima";
@@ -128,6 +129,7 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [greeting, setGreeting] = useState(false);
   const [waitingMic, setWaitingMic] = useState(false);
+  const [speaking, setSpeaking] = useState(false); // Lima's answer is playing (drives the background)
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{
     transcript?: string;
@@ -197,6 +199,7 @@ export default function Home() {
         setGreeting(false);
       } else {
         stopSpeaking(); // stop Lima mid-answer when the user taps to talk again
+        setSpeaking(false);
       }
       setWaitingMic(true);
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -255,10 +258,16 @@ export default function Home() {
     }
   };
 
+  // Speak an answer and let the background show it.
+  const sayAloud = (text: string, lang: string) => {
+    setSpeaking(true);
+    void speakSmart(text, lang).finally(() => setSpeaking(false));
+  };
+
   const listen = () => {
     if (!result?.reply) return;
     const spoken = [result.reply, result.follow_up].filter(Boolean).join(" ");
-    void speakSmart(spoken, result.language || "en-US");
+    sayAloud(spoken, result.language || "en-US");
   };
 
   const sendAudioToBackend = async (audioBlob: Blob, ext: string) => {
@@ -300,7 +309,7 @@ export default function Home() {
         { role: "user", content: data.transcript || "" },
         { role: "assistant", content: spoken },
       ].slice(-12);
-      if (spoken) void speakSmart(spoken, data.language || "en-US");
+      if (spoken) sayAloud(spoken, data.language || "en-US");
     } catch (err) {
       console.error("Backend error:", err);
       const aborted = err instanceof DOMException && err.name === 'AbortError';
@@ -316,9 +325,13 @@ export default function Home() {
   };
 
   return (
-    <div className={`safe-screen min-h-dvh transition-colors duration-200 flex flex-col items-center ${darkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-100 text-slate-900'}`}>
+    <div className={`safe-screen relative isolate min-h-dvh transition-colors duration-200 flex flex-col items-center ${darkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-100 text-slate-900'}`}>
+      <WaveBackground
+        dark={darkMode}
+        mode={isRecording ? 'listening' : greeting || speaking ? 'speaking' : loading ? 'thinking' : 'idle'}
+      />
       <div className="w-full max-w-2xl mx-auto my-auto space-y-3 min-[400px]:space-y-4 sm:space-y-6">
-        <header className="w-full py-3 px-4 sm:py-4 sm:px-6 flex justify-between items-center gap-3 rounded-2xl border-2 border-slate-600 dark:border-slate-500 bg-white dark:bg-slate-900 shadow-sm">
+        <header className="w-full py-3 px-4 sm:py-4 sm:px-6 flex justify-between items-center gap-3 rounded-2xl border-2 border-slate-600 dark:border-slate-500 bg-white/85 dark:bg-slate-900/80 backdrop-blur-md shadow-sm">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <span className="flex items-center justify-center w-9 h-9 rounded-xl bg-blue-600 text-white shadow-sm shrink-0" aria-hidden="true">
               <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -379,7 +392,7 @@ export default function Home() {
           </div>
         </header>
 
-        <main className="text-center p-4 min-[400px]:p-5 sm:p-8 bg-white dark:bg-slate-900 rounded-2xl border-2 border-slate-600 dark:border-slate-500 shadow-md space-y-5 sm:space-y-6">
+        <main className="text-center p-4 min-[400px]:p-5 sm:p-8 bg-white/85 dark:bg-slate-900/80 backdrop-blur-md rounded-2xl border-2 border-slate-600 dark:border-slate-500 shadow-md space-y-5 sm:space-y-6">
           <div>
             <h2 className="text-2xl sm:text-3xl text-balance leading-tight font-extrabold mb-2 text-slate-900 dark:text-white">
               Meet Lima • AI Voice Assistant

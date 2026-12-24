@@ -70,6 +70,16 @@ summary {
   }
 }
 
+/* Animated sound waves behind the cards (see WaveBackground.tsx). */
+.wave-bg {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+
 /* Help sheet slides up from the bottom on phones. */
 @keyframes sheet-up {
   from { transform: translateY(100%); }
