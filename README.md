@@ -14,7 +14,10 @@ Lima is an AI voice note assistant. It records audio in the browser, transcribes
 
 </div>
 
-<img width="780" height="764" alt="Lima screenshot" src="https://github.com/user-attachments/assets/38fa0a1f-7b08-4d57-a3db-80856de2f9e7" />
+<p align="center">
+  <img src="docs/screenshot-light.png" width="49%" alt="Lima in light mode: the Tap to talk button with animated sound waves and Lima the llama">
+  <img src="docs/screenshot-dark.png" width="49%" alt="Lima in dark mode: the same screen on a deep blue background">
+</p>
 
 ## Features
 
