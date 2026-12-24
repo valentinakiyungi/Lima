@@ -147,6 +147,46 @@ html.dark .llama-shadow { fill: rgb(0 0 0 / 0.35); }
 .llama-thinking .llama-led { fill: #a78bfa; }
 @keyframes llama-bubble { 0%, 100% { opacity: 0.25; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1); } }
 
+/* Words in sync: the mouth opens and closes once per spoken word, instead of flapping. */
+.llama-speaking.llama-synced .llama-mouth { animation: llama-say 0.26s ease-out; transform: scaleY(0.2); }
+@keyframes llama-say { 0% { transform: scaleY(0.2); } 35% { transform: scaleY(1.2); } 100% { transform: scaleY(0.2); } }
+
+/* Speech bubble with the exact words Lima is saying, newest word highlighted.
+   Desktop: above the llama, in the free space beside the card. */
+.llama-bubble {
+  position: fixed;
+  z-index: 30;
+  pointer-events: none;
+  right: max(2vw, calc(50% - 42rem));
+  bottom: calc(clamp(150px, 19vw, 270px) * 1.18);
+  width: clamp(150px, calc((100vw - 42rem) / 2 - 3rem), 300px);
+  padding: 10px 14px;
+  border-radius: 16px 16px 4px 16px;
+  background: rgb(255 255 255 / 0.96);
+  color: #0f172a;
+  border: 2px solid #475569;
+  box-shadow: 0 8px 24px rgb(15 23 42 / 0.15);
+  font-size: 15px;
+  line-height: 1.45;
+  font-weight: 500;
+  animation: llama-pop 0.18s ease-out;
+}
+html.dark .llama-bubble { background: rgb(15 23 42 / 0.96); color: #f1f5f9; border-color: #64748b; }
+.llama-bubble .llama-now { color: #2563eb; font-weight: 700; }
+html.dark .llama-bubble .llama-now { color: #60a5fa; }
+.llama-bubble .llama-more { color: #94a3b8; }
+@keyframes llama-pop { from { opacity: 0; transform: translateY(6px) scale(0.96); } }
+@media (max-width: 1023px) {
+  /* Phones and tablets: a short caption just above the peeking llama. */
+  .llama-bubble {
+    right: auto; left: 50%; transform: translateX(-50%);
+    bottom: 112px; width: min(86vw, 340px);
+    font-size: 14px; text-align: center; border-radius: 16px; animation: none;
+  }
+  .llama-bubble .llama-old { display: none; }
+}
+@media (max-height: 640px) and (max-width: 1023px) { .llama-bubble { display: none; } }
+
 @media (prefers-reduced-motion: reduce) {
   .llama *, .llama { animation: none !important; transition: none !important; }
 }

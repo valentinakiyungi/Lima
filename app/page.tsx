@@ -21,7 +21,10 @@ const GREETING = "Hello! I'm Lima. What can I help you with today?";
 // or never fires "end", e.g. on some mobile browsers) so recording is never blocked.
 let currentUtterance: SpeechSynthesisUtterance | null = null; // keep a reference so browsers don't drop it mid-sentence
 
-const speak = (text: string, lang = 'en-US'): Promise<void> =>
+// Called with how far through the text the voice is (0 to 1), so the llama can show the words in time.
+type Progress = (fraction: number) => void;
+
+const speak = (text: string, lang = 'en-US', onProgress?: Progress): Promise<void> =>
   new Promise((resolve) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
       resolve();
@@ -47,7 +50,13 @@ const speak = (text: string, lang = 'en-US'): Promise<void> =>
       clearTimeout(timer);
       resolve();
     };
-    utterance.onend = done;
+    utterance.onboundary = (e) => {
+      if (text.length) onProgress?.(Math.min(1, (e.charIndex + (e.charLength || 1)) / text.length));
+    };
+    utterance.onend = () => {
+      onProgress?.(1);
+      done();
+    };
     utterance.onerror = (e) => {
       console.warn('Speech error:', e.error);
       done();
@@ -72,27 +81,57 @@ const getAudio = (): HTMLAudioElement => {
 
 // Phones only let a page play audio after a tap. Playing a silent clip during the tap unlocks
 // this one audio element, so Lima's answer (which arrives later) can still be played.
+// Detach the previous clip's listeners, so an old clip's word tracking can't come back to life.
+const resetAudioHandlers = (a: HTMLAudioElement) => {
+  a.onplaying = a.onended = a.onerror = null;
+};
+
 const unlockAudio = () => {
   const a = getAudio();
+  resetAudioHandlers(a);
   a.src = SILENT_WAV;
   a.play().catch(() => {});
 };
 
 const stopSpeaking = () => {
   speechToken++;
-  if (audioEl) audioEl.pause();
+  if (audioEl) {
+    audioEl.pause();
+    resetAudioHandlers(audioEl);
+  }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
 };
 
 // Resolves true if the clip played to the end, false if the browser refused or it failed.
-const playUrl = (url: string): Promise<boolean> =>
+// While it plays, onProgress gets the playback position as a fraction of the clip.
+const playUrl = (url: string, onProgress?: Progress, estimateSeconds = 0): Promise<boolean> =>
   new Promise((resolve) => {
     const a = getAudio();
-    a.onended = () => resolve(true);
-    a.onerror = () => resolve(false);
+    let raf = 0;
+    const tick = () => {
+      const total = Number.isFinite(a.duration) && a.duration > 0 ? a.duration : estimateSeconds;
+      if (total > 0) onProgress?.(Math.min(1, a.currentTime / total));
+      if (!a.paused && !a.ended) raf = requestAnimationFrame(tick);
+    };
+    a.onplaying = () => {
+      cancelAnimationFrame(raf);
+      if (onProgress) raf = requestAnimationFrame(tick);
+    };
+    a.onended = () => {
+      cancelAnimationFrame(raf);
+      onProgress?.(1);
+      resolve(true);
+    };
+    a.onerror = () => {
+      cancelAnimationFrame(raf);
+      resolve(false);
+    };
     a.src = url;
     a.play().catch(() => resolve(false));
   });
+
+// Rough speaking time, used only if the browser can't tell how long a clip is.
+const estimateSeconds = (text: string) => text.length / 16;
 
 const fetchSpeech = async (text: string, lang: string): Promise<string | null> => {
   try {
@@ -108,16 +147,16 @@ const fetchSpeech = async (text: string, lang: string): Promise<string | null> =
 };
 
 // Speak with the server voice; fall back to the browser's own voice if that is not possible.
-const speakSmart = async (text: string, lang: string) => {
+const speakSmart = async (text: string, lang: string, onProgress?: Progress) => {
   const token = ++speechToken;
   const url = await fetchSpeech(text, lang);
   if (token !== speechToken) return; // the user tapped again while the audio was loading
   if (url) {
-    const played = await playUrl(url);
+    const played = await playUrl(url, onProgress, estimateSeconds(text));
     URL.revokeObjectURL(url);
     if (played) return;
   }
-  await speak(text, lang);
+  await speak(text, lang, onProgress);
 };
 
 const iconButton =
@@ -131,6 +170,9 @@ export default function Home() {
   const [greeting, setGreeting] = useState(false);
   const [waitingMic, setWaitingMic] = useState(false);
   const [speaking, setSpeaking] = useState(false); // Lima's answer is playing (drives the background)
+  // What Lima is saying right now, for the llama's speech bubble and mouth.
+  const [speech, setSpeech] = useState<{ words: string[]; index: number } | null>(null);
+  const speechHideRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{
     transcript?: string;
@@ -186,6 +228,37 @@ export default function Home() {
     if ('speechSynthesis' in window) window.speechSynthesis.getVoices(); // start loading voices early
   }, []);
 
+  // Returns a progress callback that moves the llama's bubble to the word being spoken.
+  const followSpeech = (text: string): Progress => {
+    if (speechHideRef.current) clearTimeout(speechHideRef.current);
+    const words = text.split(/\s+/).filter(Boolean);
+    // Where each word ends in the text, so a fraction of the text maps to a word.
+    const ends: number[] = [];
+    let pos = 0;
+    for (const w of words) {
+      pos = text.indexOf(w, pos) + w.length;
+      ends.push(pos);
+    }
+    let shown = -1;
+    setSpeech({ words, index: -1 });
+    return (fraction) => {
+      const at = fraction * text.length;
+      let i = ends.findIndex((end) => end >= at);
+      if (i === -1) i = words.length - 1;
+      if (i !== shown) {
+        shown = i;
+        setSpeech({ words, index: i });
+      }
+    };
+  };
+
+  // Keep the last words on screen for a moment after Lima finishes, then clear the bubble.
+  const endSpeech = (now = false) => {
+    if (speechHideRef.current) clearTimeout(speechHideRef.current);
+    if (now) setSpeech(null);
+    else speechHideRef.current = setTimeout(() => setSpeech(null), 2500);
+  };
+
   const startRecording = async () => {
     setError(null);
     audioChunksRef.current = [];
@@ -195,12 +268,15 @@ export default function Home() {
       // microphone is opening, so the two must not overlap.
       if (historyRef.current.length === 0) {
         setGreeting(true);
-        const played = greetingUrlRef.current ? await playUrl(greetingUrlRef.current) : false;
-        if (!played) await speak(GREETING);
+        const follow = followSpeech(GREETING);
+        const played = greetingUrlRef.current ? await playUrl(greetingUrlRef.current, follow, estimateSeconds(GREETING)) : false;
+        if (!played) await speak(GREETING, 'en-US', follow);
+        endSpeech();
         setGreeting(false);
       } else {
         stopSpeaking(); // stop Lima mid-answer when the user taps to talk again
         setSpeaking(false);
+        endSpeech(true);
       }
       setWaitingMic(true);
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -237,6 +313,7 @@ export default function Home() {
     } catch (err) {
       setGreeting(false);
       setWaitingMic(false);
+      endSpeech(true);
       console.error("Microphone access error:", err);
       setError("Microphone access was denied or is not supported in this browser.");
     }
@@ -262,7 +339,10 @@ export default function Home() {
   // Speak an answer and let the background show it.
   const sayAloud = (text: string, lang: string) => {
     setSpeaking(true);
-    void speakSmart(text, lang).finally(() => setSpeaking(false));
+    void speakSmart(text, lang, followSpeech(text)).finally(() => {
+      setSpeaking(false);
+      endSpeech();
+    });
   };
 
   const listen = () => {
@@ -330,7 +410,7 @@ export default function Home() {
   return (
     <div className={`safe-screen relative isolate min-h-dvh transition-colors duration-200 flex flex-col items-center ${darkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-100 text-slate-900'}`}>
       <WaveBackground dark={darkMode} mode={mode} />
-      <LimaMascot mode={mode} />
+      <LimaMascot mode={mode} speech={speech} />
       <div className="w-full max-w-2xl mx-auto my-auto space-y-3 min-[400px]:space-y-4 sm:space-y-6">
         <header className="w-full py-3 px-4 sm:py-4 sm:px-6 flex justify-between items-center gap-3 rounded-2xl border-2 border-slate-600 dark:border-slate-500 bg-white/85 dark:bg-slate-900/80 backdrop-blur-md shadow-sm">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">

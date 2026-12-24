@@ -4,9 +4,38 @@ import type { WaveMode } from './WaveBackground';
 
 // Lima's mascot: a friendly llama with headphones. It reacts to what Lima is doing
 // (the animations live in globals.css under "Lima the llama").
-export default function LimaMascot({ mode }: { mode: WaveMode }) {
+// How many recent words the bubble shows; older ones scroll away (fewer on phones, see CSS).
+const WORDS_SHOWN = 18;
+const WORDS_SHOWN_PHONE = 8;
+
+export default function LimaMascot({
+  mode,
+  speech,
+}: {
+  mode: WaveMode;
+  speech?: { words: string[]; index: number } | null;
+}) {
+  const index = speech?.index ?? -1;
+  const synced = !!speech && index >= 0;
+  const from = Math.max(0, index - WORDS_SHOWN + 1);
+  const phoneFrom = Math.max(0, index - WORDS_SHOWN_PHONE + 1);
   return (
-    <div className={`llama llama-${mode}`} aria-hidden="true">
+    <>
+      {/* The bubble sits in front of the page (the llama itself stays in the background). */}
+      {speech && index >= 0 && (
+        <div className="llama-bubble" aria-hidden="true">
+          {from > 0 && <span className="llama-more">… </span>}
+          {speech.words.slice(from, index + 1).map((w, i) => {
+            const n = from + i;
+            return (
+              <span key={n} className={`${n === index ? 'llama-now' : ''}${n < phoneFrom ? ' llama-old' : ''}`}>
+                {w}{' '}
+              </span>
+            );
+          })}
+        </div>
+      )}
+    <div className={`llama llama-${mode}${synced ? ' llama-synced' : ''}`} aria-hidden="true">
       <svg viewBox="0 0 220 280" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <radialGradient id="llama-wool" cx="40%" cy="35%" r="75%">
@@ -91,7 +120,7 @@ export default function LimaMascot({ mode }: { mode: WaveMode }) {
           <ellipse cx="96" cy="106" rx="2.2" ry="1.6" fill="#6b4f36" />
           <ellipse cx="110" cy="106" rx="2.2" ry="1.6" fill="#6b4f36" />
           <path className="llama-smile" d="M95 116c5 4 11 4 16 0" fill="none" stroke="#6b4f36" strokeWidth="2" strokeLinecap="round" />
-          <ellipse className="llama-mouth" cx="103" cy="118" rx="5" ry="4" fill="#7f1d1d" />
+          <ellipse key={index} className="llama-mouth" cx="103" cy="118" rx="5" ry="4" fill="#7f1d1d" />
         </g>
 
         {/* Listening: sound arcs reaching the headphones */}
@@ -113,5 +142,6 @@ export default function LimaMascot({ mode }: { mode: WaveMode }) {
         </g>
       </svg>
     </div>
+    </>
   );
 }
