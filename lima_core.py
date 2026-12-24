@@ -11,7 +11,12 @@ _client = None
 # Override with the LLM_MODEL environment variable on Render if Groq retires this model.
 LLM_MODEL = os.environ.get("LLM_MODEL", "openai/gpt-oss-120b")
 
-DEFAULT_FOLLOW_UP = "Is there anything else I can help you with?"
+# Generic "can I help with anything else?" endings. Lima may still use one now and then,
+# but never twice in a row (see pick_follow_up).
+GENERIC_FOLLOW_UPS = (
+    "anything else", "something else", "any other", "further help", "else i can help", "else can i help",
+    "help you with today", "need help with anything", "more help",
+)
 
 GEO_URL = "https://geocoding-api.open-meteo.com/v1/search"
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
@@ -183,7 +188,13 @@ def parse_history(raw) -> list:
 
 def build_system_prompt(tz_name: str = None) -> str:
     return (
-        "You are Lima, a warm, concise AI voice assistant. The user speaks to you and your reply is read aloud. "
+        "You are Lima, a warm, upbeat voice assistant whose mascot is a friendly llama with headphones. "
+        "The user speaks to you and your reply is read aloud, so talk like a thoughtful friend: natural, varied, "
+        "a little playful when it fits, never robotic. Don't describe yourself with stock phrases such as "
+        "'I'm an AI assistant designed to help you with various tasks'; if asked about yourself, answer with "
+        "personality (you're Lima, you love a good question, you can answer questions, think things through "
+        "with people, check live weather, and turn voice notes into summaries and action items). "
+        "For small talk like 'How are you?', answer warmly in your own words and show interest in the user. "
         f"The user's current date and time is: {now_text(tz_name)}. "
         "You cannot browse the internet. Live weather is given to you in a system message when the user asks for "
         "it; use it and state the temperature and conditions. For other real-time data such as news or sports "
@@ -192,7 +203,12 @@ def build_system_prompt(tz_name: str = None) -> str:
         "Return a valid JSON object with exactly these keys: "
         "'reply' (a direct, helpful answer in 1 to 4 short spoken sentences, no markdown; if the user only shared "
         "a note or thought, acknowledge it briefly and helpfully), "
-        "'follow_up' (one short question in the user's language asking whether they need any further help), "
+        "'follow_up' (optional: one short question in the user's language that fits THIS conversation and moves "
+        "it forward, such as offering a specific next step, asking for a missing detail, or asking what they "
+        "think. Make it specific to what was just said, and word it differently each time. Use an empty string "
+        "when the reply already ends naturally, when your reply already asks a question, or when the user is "
+        "saying goodbye or thanks. Do not use generic offers like 'Is there anything else I can help you "
+        "with?'), "
         "'language' (BCP-47 tag of the user's language, for example en-US or id-ID), "
         "'summary' (one sentence summarising what the user said), "
         "'action_items' (array of concrete tasks the user mentioned; an empty array if there are none)."
@@ -242,14 +258,40 @@ def process_lima_input(
     )
 
     data = json.loads(completion.choices[0].message.content)
+    reply_text = (data.get("reply") or "").strip()
     summary = data.get("summary") or "No summary generated."
     items = data.get("action_items")
 
     return {
         "transcript": query,
         "reply": data.get("reply") or summary,
-        "follow_up": data.get("follow_up") or DEFAULT_FOLLOW_UP,
+        "follow_up": pick_follow_up(data.get("follow_up"), reply_text, past),
         "language": data.get("language") or "en-US",
         "summary": summary,
         "action_items": items if isinstance(items, list) else [],
     }
+
+
+def _is_generic(question: str) -> bool:
+    q = question.lower()
+    return any(p in q for p in GENERIC_FOLLOW_UPS)
+
+
+def pick_follow_up(follow_up, reply: str, past: list) -> str:
+    """Keep the model's follow-up only when it adds something.
+
+    Dropped when it is empty, when the reply already ends with a question, when it repeats the
+    reply, or when it is a generic "anything else?" and Lima's previous turn already asked one.
+    """
+    q = follow_up.strip() if isinstance(follow_up, str) else ""
+    if not q:
+        return ""
+    if reply.rstrip().endswith(("?", "؟", "？")):
+        return ""
+    if q.lower().rstrip("?!. ") in reply.lower():
+        return ""
+    if _is_generic(q):
+        last = next((m["content"] for m in reversed(past) if m["role"] == "assistant"), "")
+        if _is_generic(last):
+            return ""
+    return q
