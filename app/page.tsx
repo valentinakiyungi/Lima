@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import WaveBackground from './WaveBackground';
+import LimaMascot from './LimaMascot';
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || "https://lima-api-yypp.onrender.com").replace(/\/$/, "");
 const REPO_URL = "https://github.com/valentinakiyungi/Lima";
@@ -324,12 +325,12 @@ export default function Home() {
     }
   };
 
+  const mode = isRecording ? 'listening' : greeting || speaking ? 'speaking' : loading ? 'thinking' : 'idle';
+
   return (
     <div className={`safe-screen relative isolate min-h-dvh transition-colors duration-200 flex flex-col items-center ${darkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-100 text-slate-900'}`}>
-      <WaveBackground
-        dark={darkMode}
-        mode={isRecording ? 'listening' : greeting || speaking ? 'speaking' : loading ? 'thinking' : 'idle'}
-      />
+      <WaveBackground dark={darkMode} mode={mode} />
+      <LimaMascot mode={mode} />
       <div className="w-full max-w-2xl mx-auto my-auto space-y-3 min-[400px]:space-y-4 sm:space-y-6">
         <header className="w-full py-3 px-4 sm:py-4 sm:px-6 flex justify-between items-center gap-3 rounded-2xl border-2 border-slate-600 dark:border-slate-500 bg-white/85 dark:bg-slate-900/80 backdrop-blur-md shadow-sm">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">

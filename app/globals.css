@@ -80,6 +80,77 @@ summary {
   pointer-events: none;
 }
 
+/* Lima the llama (see LimaMascot.tsx). Stands beside the cards on wide screens, peeks up from below on phones. */
+.llama {
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+  right: max(2vw, calc(50% - 42rem));
+  bottom: 0;
+  width: clamp(150px, 19vw, 270px);
+  filter: drop-shadow(0 10px 24px rgb(15 23 42 / 0.18));
+}
+.llama svg { display: block; width: 100%; height: auto; overflow: visible; }
+.llama-shadow { fill: rgb(15 23 42 / 0.12); }
+html.dark .llama-shadow { fill: rgb(0 0 0 / 0.35); }
+@media (max-width: 1023px) {
+  /* Phones and tablets: the card fills the width, so Lima peeks up from the bottom edge. */
+  .llama { right: auto; left: 50%; width: 150px; bottom: -64px; transform: translateX(-50%); }
+}
+@media (max-height: 640px) and (max-width: 1023px) { .llama { display: none; } }
+
+.llama g, .llama path, .llama ellipse { transform-box: fill-box; }
+.llama-body { transform-origin: 50% 100%; animation: llama-breathe 3.6s ease-in-out infinite; }
+.llama-head { transform-origin: 50% 100%; animation: llama-bob 5s ease-in-out infinite; transition: transform 0.4s; }
+.llama-ear { transform-origin: 50% 90%; transition: transform 0.35s ease; }
+.llama-ear-l { animation: llama-ear-l 4.2s ease-in-out infinite; }
+.llama-ear-r { animation: llama-ear-r 4.8s ease-in-out infinite; }
+.llama-eye { transform-origin: 50% 50%; animation: llama-blink 5.5s infinite; }
+.llama-eyes { transition: transform 0.4s ease; }
+.llama-mouth { opacity: 0; transform-origin: 50% 30%; }
+.llama-hear, .llama-talk, .llama-think { opacity: 0; transition: opacity 0.3s; }
+
+@keyframes llama-breathe { 50% { transform: scale(1.015, 1.03); } }
+@keyframes llama-bob { 50% { transform: rotate(-2deg) translateY(1px); } }
+@keyframes llama-ear-l { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(-22deg); } }
+@keyframes llama-ear-r { 0%, 100% { transform: rotate(12deg); } 50% { transform: rotate(20deg); } }
+@keyframes llama-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+
+/* Listening: ears straight up, head tilted toward the card, sound arcs pulsing in. */
+.llama-listening .llama-ear-l { animation: none; transform: rotate(-4deg); }
+.llama-listening .llama-ear-r { animation: none; transform: rotate(4deg); }
+.llama-listening .llama-head { animation: llama-tilt 1.6s ease-in-out infinite; }
+.llama-listening .llama-hear { opacity: 1; }
+.llama-listening .llama-hear path { animation: llama-arc 1.2s ease-out infinite; }
+.llama-listening .llama-hear path:nth-child(2) { animation-delay: 0.2s; }
+.llama-listening .llama-hear path:nth-child(3) { animation-delay: 0.4s; }
+.llama-listening .llama-led { fill: #ef4444; }
+@keyframes llama-tilt { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(-11deg); } }
+@keyframes llama-arc { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Speaking: the mouth opens and closes, little arcs come out. */
+.llama-speaking .llama-smile { opacity: 0; }
+.llama-speaking .llama-mouth { opacity: 1; animation: llama-talk 0.32s ease-in-out infinite alternate; }
+.llama-speaking .llama-talk { opacity: 1; }
+.llama-speaking .llama-talk path { animation: llama-arc 0.9s ease-out infinite; }
+.llama-speaking .llama-talk path:nth-child(2) { animation-delay: 0.25s; }
+.llama-speaking .llama-led { fill: #22d3ee; }
+@keyframes llama-talk { from { transform: scaleY(0.25); } to { transform: scaleY(1.15); } }
+
+/* Thinking: eyes look up, thought bubbles appear one after another. */
+.llama-thinking .llama-eyes { transform: translate(3px, -4px); }
+.llama-thinking .llama-head { animation: none; transform: rotate(4deg); }
+.llama-thinking .llama-think { opacity: 1; }
+.llama-thinking .llama-think circle { animation: llama-bubble 1.5s ease-in-out infinite; }
+.llama-thinking .llama-think circle:nth-child(2) { animation-delay: 0.25s; }
+.llama-thinking .llama-think circle:nth-child(3) { animation-delay: 0.5s; }
+.llama-thinking .llama-led { fill: #a78bfa; }
+@keyframes llama-bubble { 0%, 100% { opacity: 0.25; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .llama *, .llama { animation: none !important; transition: none !important; }
+}
+
 /* Help sheet slides up from the bottom on phones. */
 @keyframes sheet-up {
   from { transform: translateY(100%); }
