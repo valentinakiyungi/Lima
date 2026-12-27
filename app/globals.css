@@ -94,10 +94,14 @@ summary {
 .llama-shadow { fill: rgb(15 23 42 / 0.12); }
 html.dark .llama-shadow { fill: rgb(0 0 0 / 0.35); }
 @media (max-width: 1023px) {
-  /* Phones and tablets: the card fills the width, so Lima peeks up from the bottom edge. */
-  .llama { right: auto; left: 50%; width: 150px; bottom: -64px; transform: translateX(-50%); }
+  /* Phones and tablets: sized to the space under the card (set in LimaMascot.tsx). */
+  .llama {
+    right: auto; left: 50%; transform: translateX(-50%);
+    width: calc(var(--llama-h, 0px) * 220 / 280);
+    bottom: calc(4px - var(--llama-drop, 0px));
+    transition: width 0.25s ease, bottom 0.25s ease;
+  }
 }
-@media (max-height: 640px) and (max-width: 1023px) { .llama { display: none; } }
 
 .llama g, .llama path, .llama ellipse { transform-box: fill-box; }
 .llama-body { transform-origin: 50% 100%; animation: llama-breathe 3.6s ease-in-out infinite; }
@@ -180,12 +184,14 @@ html.dark .llama-bubble .llama-now { color: #60a5fa; }
   /* Phones and tablets: a short caption just above the peeking llama. */
   .llama-bubble {
     right: auto; left: 50%; transform: translateX(-50%);
-    bottom: 112px; width: min(86vw, 340px);
+    /* just above the llama's head, or near the bottom edge when the llama is hidden */
+    bottom: max(12px, calc(var(--llama-h, 0px) - var(--llama-drop, 0px) - 8px));
+    width: min(86vw, 340px);
     font-size: 14px; text-align: center; border-radius: 16px; animation: none;
   }
   .llama-bubble .llama-old { display: none; }
 }
-@media (max-height: 640px) and (max-width: 1023px) { .llama-bubble { display: none; } }
+
 
 /* Christmas mode (see Christmas.tsx): festive scarf, bobbing pom-pom, snow and fairy lights. */
 .llama-festive .llama-scarf path:nth-child(1) { fill: #dc2626; }

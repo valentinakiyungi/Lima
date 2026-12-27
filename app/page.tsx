@@ -460,7 +460,14 @@ export default function Home() {
             </span>
             <h1 className="text-xl font-black tracking-tight text-slate-900 dark:text-white">Lima</h1>
             <span className={`hidden min-[420px]:inline-block text-xs font-semibold px-2.5 py-0.5 rounded-full border-2 whitespace-nowrap ${festive ? 'bg-red-50 text-red-800 dark:bg-red-950/60 dark:text-red-200 border-red-600 dark:border-red-400' : 'bg-blue-100 text-blue-900 dark:bg-blue-900/50 dark:text-blue-200 border-blue-600 dark:border-blue-400'}`}>
-              {festive ? '🎄 Merry Christmas' : 'Voice AI'}
+              {festive ? (
+                <>
+                  <span className="sm:hidden" aria-label="Merry Christmas">🎄</span>
+                  <span className="hidden sm:inline">🎄 Merry Christmas</span>
+                </>
+              ) : (
+                'Voice AI'
+              )}
             </span>
           </div>
 

@@ -1,6 +1,48 @@
 'use client';
 
+import { useEffect } from 'react';
 import type { WaveMode } from './WaveBackground';
+
+// On phones and tablets the llama fits itself into the space under the card:
+// the whole llama when there's room, just its head peeking up when space is tight, hidden when there's none.
+// The sizes go into CSS variables (--llama-h, --llama-drop) that globals.css uses below 1024px.
+function useFitBelowCard() {
+  useEffect(() => {
+    const root = document.documentElement;
+    let raf = 0;
+    const fit = () => {
+      raf = 0;
+      const main = document.querySelector('main');
+      if (window.innerWidth >= 1024 || !main) {
+        root.style.removeProperty('--llama-h');
+        root.style.removeProperty('--llama-drop');
+        return;
+      }
+      const free = window.innerHeight - main.getBoundingClientRect().bottom - 10;
+      let h = 0;
+      if (free >= 170) h = Math.min(free, 250); // whole llama
+      else if (free >= 80) h = free * 1.55; // head, neck and scarf peeking up
+      const drop = Math.max(0, h - free); // the part tucked below the screen edge
+      root.style.setProperty('--llama-h', `${Math.round(h)}px`);
+      root.style.setProperty('--llama-drop', `${Math.round(drop)}px`);
+    };
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(fit);
+    };
+    fit();
+    window.addEventListener('resize', schedule);
+    window.addEventListener('scroll', schedule, { passive: true });
+    const main = document.querySelector('main');
+    const ro = main ? new ResizeObserver(schedule) : null;
+    if (main) ro?.observe(main);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', schedule);
+      window.removeEventListener('scroll', schedule);
+      ro?.disconnect();
+    };
+  }, []);
+}
 
 // Lima's mascot: a friendly llama with headphones. It reacts to what Lima is doing
 // (the animations live in globals.css under "Lima the llama").
@@ -17,6 +59,7 @@ export default function LimaMascot({
   speech?: { words: string[]; index: number } | null;
   festive?: boolean;
 }) {
+  useFitBelowCard();
   const index = speech?.index ?? -1;
   const synced = !!speech && index >= 0;
   const from = Math.max(0, index - WORDS_SHOWN + 1);
