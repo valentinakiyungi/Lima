@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import WaveBackground from './WaveBackground';
 import LimaMascot from './LimaMascot';
-import ChristmasScene, { isChristmasSeason } from './Christmas';
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || "https://lima-api-yypp.onrender.com").replace(/\/$/, "");
 const REPO_URL = "https://github.com/valentinakiyungi/Lima";
@@ -17,7 +16,6 @@ const AUDIO_TYPES: { mime: string; ext: string }[] = [
 ];
 
 const GREETING = "Hello! I'm Lima. What can I help you with today?";
-const CHRISTMAS_GREETING = "Merry Christmas! I'm Lima. What can I help you with today?";
 
 // Speak a line with the browser's built-in voice. Always resolves (even if speech is unsupported
 // or never fires "end", e.g. on some mobile browsers) so recording is never blocked.
@@ -166,8 +164,6 @@ const iconButton =
 
 export default function Home() {
   const [darkMode, setDarkMode] = useState(false);
-  const [festive, setFestive] = useState(false); // Christmas mode
-  const greetingText = festive ? CHRISTMAS_GREETING : GREETING;
   const [showInstructions, setShowInstructions] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -215,26 +211,6 @@ export default function Home() {
     setDarkMode(initial);
   }, []);
 
-  // Christmas mode: on during the season unless the visitor switched it off (or on outside it).
-  useEffect(() => {
-    let on = isChristmasSeason();
-    try {
-      const saved = localStorage.getItem('lima-festive');
-      if (saved) on = saved === 'on';
-    } catch {}
-    // Read after load on purpose: the page is pre-built, so the date and saved choice are only known in the browser.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setFestive(on);
-  }, []);
-
-  const toggleFestive = () => {
-    const next = !festive;
-    setFestive(next);
-    try {
-      localStorage.setItem('lima-festive', next ? 'on' : 'off');
-    } catch {}
-  };
-
   const toggleTheme = () => {
     const next = !darkMode;
     setDarkMode(next);
@@ -246,24 +222,11 @@ export default function Home() {
   // The free Render backend sleeps when idle; ping it on load so it is awake when the user records.
   useEffect(() => {
     fetch(`${API_BASE_URL}/health`).catch(() => {});
-    if ('speechSynthesis' in window) window.speechSynthesis.getVoices(); // start loading voices early
-  }, []);
-
-  // Prepare the greeting clip (again when Christmas mode changes the words).
-  useEffect(() => {
-    let cancelled = false;
-    fetchSpeech(greetingText, 'en-US').then((url) => {
-      if (cancelled) {
-        if (url) URL.revokeObjectURL(url);
-        return;
-      }
-      if (greetingUrlRef.current) URL.revokeObjectURL(greetingUrlRef.current);
+    fetchSpeech(GREETING, 'en-US').then((url) => {
       greetingUrlRef.current = url;
     });
-    return () => {
-      cancelled = true;
-    };
-  }, [greetingText]);
+    if ('speechSynthesis' in window) window.speechSynthesis.getVoices(); // start loading voices early
+  }, []);
 
   // Returns a progress callback that moves the llama's bubble to the word being spoken.
   const followSpeech = (text: string): Progress => {
@@ -305,9 +268,9 @@ export default function Home() {
       // microphone is opening, so the two must not overlap.
       if (historyRef.current.length === 0) {
         setGreeting(true);
-        const follow = followSpeech(greetingText);
-        const played = greetingUrlRef.current ? await playUrl(greetingUrlRef.current, follow, estimateSeconds(greetingText)) : false;
-        if (!played) await speak(greetingText, 'en-US', follow);
+        const follow = followSpeech(GREETING);
+        const played = greetingUrlRef.current ? await playUrl(greetingUrlRef.current, follow, estimateSeconds(GREETING)) : false;
+        if (!played) await speak(GREETING, 'en-US', follow);
         endSpeech();
         setGreeting(false);
       } else {
@@ -446,9 +409,8 @@ export default function Home() {
 
   return (
     <div className={`safe-screen relative isolate min-h-dvh transition-colors duration-200 flex flex-col items-center ${darkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-100 text-slate-900'}`}>
-      <WaveBackground dark={darkMode} mode={mode} festive={festive} />
-      <LimaMascot mode={mode} speech={speech} festive={festive} />
-      {festive && <ChristmasScene dark={darkMode} />}
+      <WaveBackground dark={darkMode} mode={mode} />
+      <LimaMascot mode={mode} speech={speech} />
       <div className="w-full max-w-2xl mx-auto my-auto space-y-3 min-[400px]:space-y-4 sm:space-y-6">
         <header className="w-full py-3 px-4 sm:py-4 sm:px-6 flex justify-between items-center gap-3 rounded-2xl border-2 border-slate-600 dark:border-slate-500 bg-white/85 dark:bg-slate-900/80 backdrop-blur-md shadow-sm">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -459,15 +421,8 @@ export default function Home() {
               </svg>
             </span>
             <h1 className="text-xl font-black tracking-tight text-slate-900 dark:text-white">Lima</h1>
-            <span className={`hidden min-[420px]:inline-block text-xs font-semibold px-2.5 py-0.5 rounded-full border-2 whitespace-nowrap ${festive ? 'bg-red-50 text-red-800 dark:bg-red-950/60 dark:text-red-200 border-red-600 dark:border-red-400' : 'bg-blue-100 text-blue-900 dark:bg-blue-900/50 dark:text-blue-200 border-blue-600 dark:border-blue-400'}`}>
-              {festive ? (
-                <>
-                  <span className="sm:hidden" aria-label="Merry Christmas">🎄</span>
-                  <span className="hidden sm:inline">🎄 Merry Christmas</span>
-                </>
-              ) : (
-                'Voice AI'
-              )}
+            <span className="hidden min-[420px]:inline-block text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-900 dark:bg-blue-900/50 dark:text-blue-200 border-2 border-blue-600 dark:border-blue-400 whitespace-nowrap">
+              Voice AI
             </span>
           </div>
 
@@ -488,20 +443,6 @@ export default function Home() {
                   <path d="M12.3 2a10 10 0 00-1.9 20 10 10 0 0010.5-11 8.3 8.3 0 01-8.6-9z" />
                 </svg>
               )}
-            </button>
-
-            <button
-              onClick={toggleFestive}
-              className={`${iconButton}${festive ? ' ring-2 ring-red-500/60' : ''}`}
-              title={festive ? 'Turn off Christmas mode' : 'Turn on Christmas mode'}
-              aria-label={festive ? 'Turn off Christmas mode' : 'Turn on Christmas mode'}
-              aria-pressed={festive}
-            >
-              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 2l3 5h-2l3 5h-2l4 6H6l4-6H8l3-5H9z" fill={festive ? '#16a34a' : 'currentColor'} className={festive ? '' : 'text-slate-500 dark:text-slate-400'} />
-                <rect x="10.5" y="18" width="3" height="4" rx="0.5" fill={festive ? '#92400e' : 'currentColor'} className={festive ? '' : 'text-slate-500 dark:text-slate-400'} />
-                {festive && <circle cx="12" cy="2.6" r="1.6" fill="#facc15" />}
-              </svg>
             </button>
 
             <button
@@ -583,7 +524,7 @@ export default function Home() {
             </button>
             </div>
             {greeting && (
-              <p className="text-sm font-medium text-blue-700 dark:text-blue-300">{greetingText}</p>
+              <p className="text-sm font-medium text-blue-700 dark:text-blue-300">{GREETING}</p>
             )}
             {isRecording && (
               <p className="text-sm font-medium text-red-700 dark:text-red-300">

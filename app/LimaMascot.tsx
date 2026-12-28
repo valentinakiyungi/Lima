@@ -53,11 +53,9 @@ const WORDS_SHOWN_PHONE = 8;
 export default function LimaMascot({
   mode,
   speech,
-  festive = false,
 }: {
   mode: WaveMode;
   speech?: { words: string[]; index: number } | null;
-  festive?: boolean;
 }) {
   useFitBelowCard();
   const index = speech?.index ?? -1;
@@ -80,7 +78,7 @@ export default function LimaMascot({
           })}
         </div>
       )}
-    <div className={`llama llama-${mode}${synced ? ' llama-synced' : ''}${festive ? ' llama-festive' : ''}`} aria-hidden="true">
+    <div className={`llama llama-${mode}${synced ? ' llama-synced' : ''}`} aria-hidden="true">
       <svg viewBox="0 0 220 280" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <radialGradient id="llama-wool" cx="40%" cy="35%" r="75%">
@@ -117,13 +115,6 @@ export default function LimaMascot({
           <path d="M80 176c18 10 40 10 56 0l3 14c-20 10-42 10-62 0z" fill="#2563eb" />
           <path d="M120 186l14 30-12 4-10-30z" fill="#1d4ed8" />
           <path d="M84 180c16 7 34 7 50 0" stroke="#93c5fd" strokeWidth="2" fill="none" strokeLinecap="round" />
-          {festive && (
-            <g className="llama-bell">
-              <circle cx="96" cy="191" r="6" fill="#facc15" stroke="#a16207" strokeWidth="1.5" />
-              <path d="M92 192h8" stroke="#a16207" strokeWidth="1.5" strokeLinecap="round" />
-              <circle cx="96" cy="194.5" r="1.3" fill="#a16207" />
-            </g>
-          )}
         </g>
 
         {/* Head (tilts as one group) */}
@@ -151,16 +142,6 @@ export default function LimaMascot({
           <rect x="56" y="86" width="16" height="26" rx="7" fill="#2563eb" stroke="#1e3a8a" strokeWidth="2" />
           <rect x="134" y="86" width="16" height="26" rx="7" fill="#2563eb" stroke="#1e3a8a" strokeWidth="2" />
           <circle cx="64" cy="99" r="3" fill="#93c5fd" className="llama-led" />
-
-          {/* Santa hat for Christmas mode */}
-          {festive && (
-            <g className="llama-hat">
-              <path d="M74 64C78 34 104 18 136 22c12 2 22 10 26 22-8-4-18-5-24-1-4 6-4 14-3 21z" fill="#dc2626" stroke="#991b1b" strokeWidth="2" strokeLinejoin="round" />
-              <path d="M96 30c10-6 24-7 34-4" stroke="#f87171" strokeWidth="3" fill="none" strokeLinecap="round" opacity="0.7" />
-              <rect x="68" y="56" width="72" height="15" rx="7.5" fill="#ffffff" stroke="#e2e8f0" strokeWidth="2" />
-              <circle cx="163" cy="46" r="8.5" fill="#ffffff" stroke="#e2e8f0" strokeWidth="2" className="llama-pompom" />
-            </g>
-          )}
 
           {/* Eyes */}
           <g className="llama-eyes">

@@ -27,18 +27,6 @@ const PALETTES: Record<WaveMode, { light: Palette; dark: Palette }> = {
   },
 };
 
-// Christmas mode swaps the calm and speaking colours for green, gold and red.
-const FESTIVE: Partial<Record<WaveMode, { light: Palette; dark: Palette }>> = {
-  idle: {
-    light: { colors: ['#16a34a', '#dc2626', '#d97706', '#22c55e'], amp: 0.55, speed: 0.35, glow: 'rgba(22,163,74,0.10)' },
-    dark: { colors: ['#22c55e', '#ef4444', '#fbbf24', '#4ade80'], amp: 0.55, speed: 0.35, glow: 'rgba(34,197,94,0.15)' },
-  },
-  speaking: {
-    light: { colors: ['#d97706', '#16a34a', '#dc2626', '#f59e0b'], amp: 1.0, speed: 1.0, glow: 'rgba(217,119,6,0.13)' },
-    dark: { colors: ['#fbbf24', '#4ade80', '#f87171', '#fcd34d'], amp: 1.0, speed: 1.0, glow: 'rgba(251,191,36,0.18)' },
-  },
-};
-
 const hexToRgb = (hex: string) => {
   const n = parseInt(hex.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
@@ -46,19 +34,16 @@ const hexToRgb = (hex: string) => {
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-const pick = (mode: WaveMode, dark: boolean, festive: boolean) =>
-  ((festive && FESTIVE[mode]) || PALETTES[mode])[dark ? 'dark' : 'light'];
-
-export default function WaveBackground({ mode, dark, festive = false }: { mode: WaveMode; dark: boolean; festive?: boolean }) {
+export default function WaveBackground({ mode, dark }: { mode: WaveMode; dark: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const target = useRef<Palette>(pick(mode, dark, festive));
+  const target = useRef<Palette>(PALETTES[mode][dark ? 'dark' : 'light']);
   const darkRef = useRef(dark);
 
   // The draw loop eases toward the newest palette, so state changes blend instead of jumping.
   useEffect(() => {
-    target.current = pick(mode, dark, festive);
+    target.current = PALETTES[mode][dark ? 'dark' : 'light'];
     darkRef.current = dark;
-  }, [mode, dark, festive]);
+  }, [mode, dark]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
